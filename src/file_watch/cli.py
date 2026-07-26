@@ -20,6 +20,8 @@ from file_watch import db
 from file_watch.analyzer import Analyzer
 from file_watch.classifier import DEFAULT_HOST, DEFAULT_MODEL, OllamaClassifier
 from file_watch.config import Settings, load_config
+from file_watch.dashboard import DEFAULT_PORT as DEFAULT_DASHBOARD_PORT
+from file_watch.dashboard import run_dashboard
 from file_watch.embeddings import DEFAULT_MODEL as DEFAULT_EMBED_MODEL
 from file_watch.embeddings import OllamaEmbedder
 from file_watch.executor import Executor
@@ -480,6 +482,25 @@ def maintain(
             click.echo(f"  archiving: {path}")
 
     conn.close()
+
+
+@cli.command()
+@click.option("--db-path", type=click.Path(path_type=Path), default=DEFAULT_DB_PATH)
+@click.option(
+    "--organize-root",
+    type=click.Path(path_type=Path),
+    default=Path("organized"),
+    help="Same organize root as `watch`, so storage/category stats reflect the real tree.",
+)
+@click.option("--log-path", type=click.Path(path_type=Path), default=Path("data/file_watch.log"))
+@click.option("--port", type=int, default=DEFAULT_DASHBOARD_PORT)
+@click.option("--open/--no-open", "open_browser", default=True, help="Open the page automatically.")
+def dashboard(db_path: Path, organize_root: Path, log_path: Path, port: int, open_browser: bool) -> None:
+    """Serve a local, read-only dashboard: recent actions, confidence,
+    storage, and last activity. Separate from `watch` on purpose -- it
+    costs nothing when nobody's looking at it, and a UI bug can never
+    touch the file-organizing path."""
+    run_dashboard(db_path, organize_root, log_path, port=port, open_browser=open_browser)
 
 
 def main() -> None:
