@@ -46,7 +46,12 @@ class OllamaClassifier:
         self._host = host.rstrip("/")
         self._timeout = timeout
 
-    def classify(self, record: AnalysisRecord, category: str) -> SubfolderSuggestion | None:
+    def classify(
+        self,
+        record: AnalysisRecord,
+        category: str,
+        existing_subfolders: list[str] | None = None,
+    ) -> SubfolderSuggestion | None:
         if requests is None:
             logger.info(
                 "requests not installed (pip install '.[intelligence]'); "
@@ -60,7 +65,7 @@ class OllamaClassifier:
                 f"{self._host}/api/generate",
                 json={
                     "model": self._model,
-                    "prompt": self._build_prompt(record, category),
+                    "prompt": self._build_prompt(record, category, existing_subfolders or []),
                     "stream": False,
                     "format": "json",
                 },
@@ -87,12 +92,30 @@ class OllamaClassifier:
             reason=payload.get("reason", f"suggested subfolder within '{category}'"),
         )
 
-    def _build_prompt(self, record: AnalysisRecord, category: str) -> str:
+    def _build_prompt(
+        self, record: AnalysisRecord, category: str, existing_subfolders: list[str]
+    ) -> str:
         # best_available_text falls back to a vision-model description when
         # OCR found nothing (e.g. most UI screenshots) -- without this, a
         # vision-only image would be searchable but never get a
         # content-aware subfolder suggestion, only the plain category root.
         snippet = best_available_text(record)[:500]
+
+        # Without this, two files about the same topic processed minutes
+        # apart get two different, near-duplicate folder names (a live run
+        # produced "Energy_Savings" and "Energysavings" for two energy-bill
+        # PDFs) -- the model has no way to know a fitting folder already
+        # exists unless it's told.
+        if existing_subfolders:
+            existing_note = (
+                "Subfolders already used in this category: "
+                + ", ".join(repr(s) for s in existing_subfolders)
+                + ". If one of these already fits this file, reuse its EXACT spelling "
+                "instead of inventing a new, similarly-named one."
+            )
+        else:
+            existing_note = "No subfolders exist in this category yet."
+
         return (
             f"A file has already been sorted into the '{category}' category. Suggest an "
             "OPTIONAL, more specific relative subfolder within it to further organize the "
@@ -100,6 +123,7 @@ class OllamaClassifier:
             "more specific subfolder is warranted, respond with an empty string for "
             "'subfolder'. Your answer must be a short relative folder path only — never "
             "an absolute path, never '..', never a drive letter, never '~'.\n"
+            f"{existing_note}\n"
             f"Filename: {record.path.name}\n"
             f"MIME type: {record.mime_type}\n"
             f"Text snippet: {snippet!r}\n"

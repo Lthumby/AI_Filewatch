@@ -177,7 +177,9 @@ def route_file(
         if validated is not None:
             dest_path = category_dir / validated / filename
     elif classifier is not None:
-        suggestion = classifier.classify(record, decision.category)
+        suggestion = classifier.classify(
+            record, decision.category, existing_subfolders=_list_existing_subfolders(category_dir)
+        )
         validated = (
             validate_relative_subfolder(suggestion.subfolder) if suggestion is not None else None
         )
@@ -221,3 +223,23 @@ def _record_subfolder_correction(
         return
     subfolder = "" if str(relative) == "." else str(relative)
     memory.record_correction(record, category, subfolder)
+
+
+DEFAULT_MAX_EXISTING_SUBFOLDERS = 30
+
+
+def _list_existing_subfolders(category_dir: Path, max_entries: int = DEFAULT_MAX_EXISTING_SUBFOLDERS) -> list[str]:
+    """Relative subfolder paths already used under category_dir (e.g.
+    "Work/Meetings"), most-recently-modified first, capped so the prompt
+    stays a reasonable size. This is what lets the classifier reuse an
+    existing name instead of inventing a near-duplicate one -- a missing
+    or unreadable directory just means no existing names to suggest,
+    never an error; this is context for the AI, not a safety path."""
+    if not category_dir.is_dir():
+        return []
+    try:
+        subdirs = [p for p in category_dir.rglob("*") if p.is_dir()]
+        subdirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return []
+    return [str(p.relative_to(category_dir)) for p in subdirs[:max_entries]]

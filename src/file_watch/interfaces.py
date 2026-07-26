@@ -141,11 +141,18 @@ class AIClassifier(Protocol):
     """M4 — suggests an optional subfolder *within* a category the Rule
     Engine already chose. Never chooses the category itself.
 
+    `existing_subfolders` (already-used subfolder names in this category)
+    lets the model reuse a fitting existing name instead of inventing a
+    new, near-duplicate one for the same topic — without it, "Energy
+    Bills" and "Energy_Bills" can both end up existing side by side.
+
     Returns None when it has no confident suggestion (model unreachable,
     malformed response, etc.) — that's a normal outcome, not an error.
     """
 
-    def classify(self, record: AnalysisRecord, category: str) -> SubfolderSuggestion | None: ...
+    def classify(
+        self, record: AnalysisRecord, category: str, existing_subfolders: list[str] | None = None
+    ) -> SubfolderSuggestion | None: ...
 
 
 @runtime_checkable

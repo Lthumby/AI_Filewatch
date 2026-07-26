@@ -25,7 +25,7 @@ def _refusing_confirm(_decision: RoutingDecision) -> Path | None:
 
 
 class _RefusingClassifier:
-    def classify(self, record: AnalysisRecord, category: str):
+    def classify(self, record: AnalysisRecord, category: str, existing_subfolders=None):
         raise AssertionError("classifier should not be called when a rule/learned match exists")
 
 
@@ -53,7 +53,7 @@ class _FixedSubfolderClassifier:
         self._confidence = confidence
         self._reason = reason
 
-    def classify(self, record: AnalysisRecord, category: str) -> SubfolderSuggestion:
+    def classify(self, record: AnalysisRecord, category: str, existing_subfolders=None) -> SubfolderSuggestion:
         return SubfolderSuggestion(
             subfolder=self._subfolder, confidence=self._confidence, reason=self._reason
         )
@@ -542,7 +542,7 @@ class _VaryingSubfolderClassifier:
         self._subfolders = iter(subfolders)
         self._confidence = confidence
 
-    def classify(self, record: AnalysisRecord, category: str) -> SubfolderSuggestion:
+    def classify(self, record: AnalysisRecord, category: str, existing_subfolders=None) -> SubfolderSuggestion:
         return SubfolderSuggestion(
             subfolder=next(self._subfolders), confidence=self._confidence, reason="varies"
         )
