@@ -1,0 +1,45 @@
+[project]
+name = "file-watch"
+version = "0.1.0"
+description = "Local, privacy-preserving AI file management agent"
+requires-python = ">=3.11"
+dependencies = [
+    "watchdog>=4.0",
+    "click>=8.1",
+    "pypdf>=4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "reportlab>=4.0",  # test-time PDF fixture generation only
+    "requests>=2.31",  # so classifier.py's HTTP path can be exercised (mocked) in tests
+    "hnswlib>=0.8",    # so search_index.py can be exercised in tests
+]
+# Image OCR. Requires the tesseract binary on PATH; the Analyzer degrades
+# gracefully (skips OCR, logs a warning) when this extra or the binary is
+# missing, per the local-first "no model, no crash" principle.
+ocr = [
+    "Pillow>=10.0",
+    "pytesseract>=0.3",
+]
+# Pulled in starting at M4 (local LLM classifier), M5 (embeddings/vector
+# search via hnswlib, vision). hnswlib is a real ANN library (production
+# scale, sub-linear search), not a brute-force scan.
+intelligence = [
+    "requests>=2.31",
+    "hnswlib>=0.8",
+]
+
+[project.scripts]
+file-watch = "file_watch.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
