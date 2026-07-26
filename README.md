@@ -163,6 +163,20 @@ Bound the database's growth on a long-running install:
 file-watch prune --older-than-days 90
 ```
 
+A local, read-only dashboard — recent actions, AI confidence, storage by
+category, last activity — auto-refreshing every 5s in your browser:
+
+```bash
+file-watch dashboard --organize-root ~/Downloads/Organized
+```
+
+Stdlib-only (`http.server`), no new dependency. Deliberately a separate,
+on-demand command rather than part of `watch` — it costs nothing when
+nobody's looking at it, and a UI bug can never touch the file-organizing
+path. Confidence is correlated best-effort from the app log by filename
+(the only place a classifier decision's confidence gets recorded today),
+so it's shown for AI-driven moves and blank for plain rule matches.
+
 Optional extras:
 
 ```bash
