@@ -401,6 +401,8 @@ def reindex(
         index_path=_hnsw_index_path(db_path, embedding_model),
     )
 
+    pruned = index.prune_missing()
+
     count = 0
     for directory in directories:
         for path in Path(directory).rglob("*"):
@@ -409,7 +411,7 @@ def reindex(
                 index.index(record, path)
                 count += 1
 
-    click.echo(f"Indexed {count} file(s).")
+    click.echo(f"Indexed {count} file(s), pruned {pruned} stale entries.")
     conn.close()
 
 

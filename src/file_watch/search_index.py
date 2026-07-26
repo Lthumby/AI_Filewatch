@@ -142,6 +142,24 @@ class SearchIndex:
         self.conn.commit()
         self._save_index()
 
+    def prune_missing(self) -> int:
+        """Remove index entries whose file no longer exists on disk.
+        Nothing currently keeps the search index in sync when a file
+        moves outside the normal watch pipeline (e.g. `file-watch
+        maintain`'s dedup/archival moves, or a file that got reprocessed
+        multiple times before route_file()'s reprocessing guard existed)
+        -- those leave dead entries behind. Returns the number removed."""
+        rows = self.conn.execute(
+            "SELECT path FROM embeddings WHERE model = ?", (self._embedder.model,)
+        ).fetchall()
+        removed = 0
+        for row in rows:
+            path = Path(row["path"])
+            if not path.exists():
+                self.remove(path)
+                removed += 1
+        return removed
+
     def _ensure_index(self, dim: int) -> hnswlib.Index:
         if self._index is not None:
             return self._index

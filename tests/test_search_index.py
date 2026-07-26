@@ -140,3 +140,37 @@ def test_index_rebuilds_from_sqlite_if_index_file_is_missing(tmp_path: Path, db_
 
     assert results and results[0][0] == path
     assert index_path.exists()  # rebuilt copy gets saved back out
+
+
+def test_prune_missing_removes_entries_for_deleted_files(tmp_path: Path, db_conn) -> None:
+    """Nothing keeps the search index in sync when a file moves or is
+    deleted outside the normal watch pipeline (e.g. `file-watch maintain`
+    dedup/archival, or a file that got reprocessed multiple times before
+    the reprocessing guard existed) -- prune_missing is how those dead
+    entries get cleaned up."""
+    index = SearchIndex(db_conn, FakeEmbedder())
+    kept = tmp_path / "kept.txt"
+    kept.write_text("invoice content")
+    gone = tmp_path / "gone.txt"
+    gone.write_text("invoice content")
+
+    index.index(_record(kept, "invoice content"), kept)
+    index.index(_record(gone, "invoice content"), gone)
+    gone.unlink()  # simulate an external move/delete the index doesn't know about
+
+    removed = index.prune_missing()
+
+    assert removed == 1
+    row_count = db_conn.execute("SELECT COUNT(*) AS n FROM embeddings").fetchone()["n"]
+    assert row_count == 1
+    results = index.search("invoice")
+    assert [path for path, _ in results] == [kept]
+
+
+def test_prune_missing_is_a_noop_when_nothing_is_stale(tmp_path: Path, db_conn) -> None:
+    index = SearchIndex(db_conn, FakeEmbedder())
+    path = tmp_path / "invoice.txt"
+    path.write_text("invoice content")
+    index.index(_record(path, "invoice content"), path)
+
+    assert index.prune_missing() == 0
