@@ -35,4 +35,4 @@ else
   git clone --depth 1 "$REPO_URL" "$SRC_DIR"
 fi
 
-exec "$SRC_DIR/scripts/install.sh"
+exec "$SRC_DIR/scripts/install.sh" "$@"

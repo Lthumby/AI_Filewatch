@@ -8,6 +8,11 @@
 # step (re)loads the service so a config change takes effect.
 #
 # macOS only -- this leans on launchd and Homebrew paths throughout.
+#
+# Non-interactive use (CI, scripting, or piped via `curl | bash` where
+# stdin is the script itself, not a terminal): pass any of these to skip
+# the corresponding prompt --
+#   --watch-dir=PATH  --organize-root=PATH  --dry-run  --no-dry-run
 
 set -euo pipefail
 
@@ -24,10 +29,37 @@ CLASSIFIER_MODEL="qwen2.5"
 EMBEDDING_MODEL="nomic-embed-text"
 VISION_MODEL="moondream"
 
+ARG_WATCH_DIR=""
+ARG_ORGANIZE_ROOT=""
+ARG_DRY_RUN=""
+for arg in "$@"; do
+  case "$arg" in
+    --watch-dir=*)     ARG_WATCH_DIR="${arg#*=}" ;;
+    --organize-root=*) ARG_ORGANIZE_ROOT="${arg#*=}" ;;
+    --dry-run)         ARG_DRY_RUN="true" ;;
+    --no-dry-run)      ARG_DRY_RUN="false" ;;
+    *) echo "unknown argument: $arg" >&2; exit 1 ;;
+  esac
+done
+
 info()  { printf '\033[1;34m==>\033[0m %s\n' "$1"; }
 ok()    { printf '\033[1;32m  ok\033[0m %s\n' "$1"; }
 warn()  { printf '\033[1;33m warn\033[0m %s\n' "$1"; }
 die()   { printf '\033[1;31merror\033[0m %s\n' "$1" >&2; exit 1; }
+
+# A normal `read -p` fails instantly when stdin isn't a terminal -- which
+# is exactly the case for `curl -fsSL ... | bash`, since bash itself reads
+# the *script* from that pipe, leaving nothing on stdin for the script's
+# own prompts. Reading from /dev/tty instead (the standard fix; Homebrew's
+# installer does the same) works correctly in the real one-liner use case,
+# because a controlling terminal still exists even though fd 0 is the pipe.
+prompt() {
+  local __var="$1" __text="$2" __default="$3" __answer=""
+  if [[ -r /dev/tty ]]; then
+    read -r -p "$__text" __answer < /dev/tty || true
+  fi
+  printf -v "$__var" '%s' "${__answer:-$__default}"
+}
 
 if [[ "$(uname)" != "Darwin" ]]; then
   die "this installer is macOS-only (it relies on launchd and Homebrew)."
@@ -106,19 +138,31 @@ mkdir -p "$FILE_WATCH_HOME"
 
 echo
 info "Configuration"
-read -r -p "Folder to watch [default: $HOME/Downloads]: " WATCH_DIR
-WATCH_DIR="${WATCH_DIR:-$HOME/Downloads}"
+
+if [[ -n "$ARG_WATCH_DIR" ]]; then
+  WATCH_DIR="$ARG_WATCH_DIR"
+else
+  prompt WATCH_DIR "Folder to watch [default: $HOME/Downloads]: " "$HOME/Downloads"
+fi
 WATCH_DIR="${WATCH_DIR/#\~/$HOME}"
 
-read -r -p "Where should organized files go? [default: $WATCH_DIR/Organized]: " ORGANIZE_ROOT
-ORGANIZE_ROOT="${ORGANIZE_ROOT:-$WATCH_DIR/Organized}"
+if [[ -n "$ARG_ORGANIZE_ROOT" ]]; then
+  ORGANIZE_ROOT="$ARG_ORGANIZE_ROOT"
+else
+  prompt ORGANIZE_ROOT "Where should organized files go? [default: $WATCH_DIR/Organized]: " "$WATCH_DIR/Organized"
+fi
 ORGANIZE_ROOT="${ORGANIZE_ROOT/#\~/$HOME}"
 
-DRY_RUN="true"
-read -r -p "Start in dry-run mode (preview only, nothing actually moves)? [Y/n]: " DRY_RUN_ANSWER
-case "$DRY_RUN_ANSWER" in
-  [nN]|[nN][oO]) DRY_RUN="false" ;;
-esac
+if [[ -n "$ARG_DRY_RUN" ]]; then
+  DRY_RUN="$ARG_DRY_RUN"
+else
+  DRY_RUN_ANSWER=""
+  prompt DRY_RUN_ANSWER "Start in dry-run mode (preview only, nothing actually moves)? [Y/n]: " ""
+  DRY_RUN="true"
+  case "$DRY_RUN_ANSWER" in
+    [nN]|[nN][oO]) DRY_RUN="false" ;;
+  esac
+fi
 
 if [[ -f "$CONFIG_PATH" ]]; then
   warn "$CONFIG_PATH already exists -- leaving it untouched. Delete it first if you want this script to regenerate it."
