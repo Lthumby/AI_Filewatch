@@ -110,10 +110,15 @@ today's non-interactive behavior.
 
 ## For testers: one-command install (macOS)
 
+No clone needed — one line fetches and runs everything:
+
 ```bash
-git clone <this repo> && cd file_watch
-./scripts/install.sh
+curl -fsSL https://raw.githubusercontent.com/Lthumby/AI_Filewatch/main/scripts/bootstrap.sh | bash
 ```
+
+(Or clone the repo yourself and run `./scripts/install.sh` directly —
+`bootstrap.sh` is just a tiny wrapper that clones to `~/.file-watch/src`
+and hands off to it.)
 
 Installs Homebrew deps (Ollama, tesseract) if missing, pulls the three
 local models, sets up a Python venv, walks you through picking a folder
@@ -123,9 +128,16 @@ default — nothing actually moves until you flip `dry_run = false` in
 `~/.file-watch/config.toml` and run
 `launchctl kickstart -k gui/$(id -u)/com.filewatch.agent`.
 
-Safe to re-run any time. To remove it: `./scripts/uninstall.sh` (your
-organized files and database are left in place by default; add `--purge`
-to also delete `~/.file-watch`).
+Safe to re-run any time — re-running the one-liner updates the local
+checkout (`git pull`) before re-running the installer. To remove it:
+`~/.file-watch/src/scripts/uninstall.sh` (your organized files and
+database are left in place by default; add `--purge` to also delete
+`~/.file-watch`).
+
+Since this pipes a script straight into `bash`, read it first if you
+want to know exactly what it does before running it:
+[`scripts/bootstrap.sh`](scripts/bootstrap.sh) →
+[`scripts/install.sh`](scripts/install.sh).
 
 macOS only (leans on `launchd` and Homebrew paths throughout).
 
