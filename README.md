@@ -108,7 +108,28 @@ subfolder. In non-interactive/service mode, a fresh AI suggestion is
 auto-declined and the file goes to the category root only, exactly like
 today's non-interactive behavior.
 
-## Quickstart
+## For testers: one-command install (macOS)
+
+```bash
+git clone <this repo> && cd file_watch
+./scripts/install.sh
+```
+
+Installs Homebrew deps (Ollama, tesseract) if missing, pulls the three
+local models, sets up a Python venv, walks you through picking a folder
+to watch, and installs a `launchd` background service that starts at
+login and restarts itself if it ever crashes. Starts in dry-run mode by
+default — nothing actually moves until you flip `dry_run = false` in
+`~/.file-watch/config.toml` and run
+`launchctl kickstart -k gui/$(id -u)/com.filewatch.agent`.
+
+Safe to re-run any time. To remove it: `./scripts/uninstall.sh` (your
+organized files and database are left in place by default; add `--purge`
+to also delete `~/.file-watch`).
+
+macOS only (leans on `launchd` and Homebrew paths throughout).
+
+## Quickstart (development)
 
 ```bash
 python3 -m venv .venv
