@@ -100,6 +100,23 @@ def test_vision_is_skipped_for_non_images(tmp_path: Path) -> None:
     assert vision.calls == []
 
 
+def test_vision_is_skipped_for_gifs(tmp_path: Path) -> None:
+    """Live testing against real reaction/meme GIFs showed the vision
+    model isn't just unhelpful on animated GIFs but actively unreliable
+    (sometimes empty, sometimes a confident hallucination unrelated to
+    the image, reproduced identically whether given the raw GIF bytes or
+    a properly-decoded static frame). Skipping it saves a real inference
+    call for output that isn't usable anyway."""
+    path = tmp_path / "reaction.gif"
+    path.write_bytes(b"not actually a gif")
+    vision = _FakeVision("should never be called")
+
+    record = Analyzer(vision=vision).analyze(path)
+
+    assert vision.calls == []
+    assert "vision_description" not in record.metadata
+
+
 def test_resolve_tesseract_cmd_prefers_path_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(analyzer_module.shutil, "which", lambda name: "/usr/bin/tesseract")
 

@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 TEXT_PREVIEW_LIMIT = 10_000  # bytes
 PDF_MIME = "application/pdf"
 ZIP_MIME = "application/zip"
+GIF_MIME = "image/gif"
 
 # pytesseract shells out to `tesseract` by name, resolved via PATH. A
 # launchd service's PATH defaults to a bare /usr/bin:/bin:/usr/sbin:/sbin
@@ -72,7 +73,22 @@ class Analyzer:
         if mime_type == ZIP_MIME:
             metadata["archive_contents"] = self._list_zip_contents(path)
 
-        if mime_type.startswith("image/") and not extracted_text and self._vision is not None:
+        # GIF excluded: the vision model only ever sees one static frame of
+        # an animated image, and testing against real reaction/meme GIFs
+        # showed it's not just unhelpful there but actively unreliable --
+        # sometimes an empty response, sometimes a confident hallucination
+        # unrelated to the image (verified: the exact same wrong answer for
+        # both the raw GIF bytes and a properly-decoded static PNG frame,
+        # ruling out a format/decoding bug -- the model just isn't good at
+        # this content). Skipping it saves a real inference call for output
+        # that wasn't usable anyway, which matters for a tool meant to run
+        # unattended and stay light on resources.
+        if (
+            mime_type.startswith("image/")
+            and mime_type != GIF_MIME
+            and not extracted_text
+            and self._vision is not None
+        ):
             description = self._vision.describe(path)
             if description is not None:
                 metadata["vision_description"] = description
